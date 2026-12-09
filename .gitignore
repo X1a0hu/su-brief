@@ -1,0 +1,17 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+data/*.db
+data/*.db-shm
+data/*.db-wal
+data/feishu_preview.json
+data/snapshots/live_*
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
+site/
+dist/
+build/

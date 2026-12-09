@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}收件箱{% endblock %}
+{% block content %}
+<div class="edition"><h1>收件箱</h1></div>
+<form class="story inbox-form" action="/api/inbox" method="post" hx-post="/api/inbox" hx-target="#inbox-list" hx-swap="outerHTML" hx-on::after-request="if(event.detail.successful) this.reset()">
+  <h2>快速粘贴</h2><p class="private-note">X / 小红书 / 即刻 / L 站链接绝不自动请求，离线可存。</p>
+  <label for="raw-text">链接或分享口令</label>
+  <textarea id="raw-text" name="raw_text" rows="3" required maxlength="20000" placeholder="粘贴链接、口令或完整分享文本"></textarea>
+  <label for="excerpt">顺手记一句看点 <small>选填</small></label>
+  <textarea id="excerpt" name="excerpt" rows="2" maxlength="10000" placeholder="摘一段原文，或写下想回看的原因"></textarea>
+  <button class="primary">保存到收件箱</button>
+</form>
+<h2 class="section-title">已保存的条目</h2>
+{% include 'partials/inbox_list.html' %}
+{% endblock %}

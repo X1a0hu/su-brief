@@ -1,0 +1,16 @@
+<div id="inbox-list" aria-live="polite">
+  {% if notice %}<p class="notice" role="status">{{ notice }}</p>{% endif %}
+  {% for item in items %}
+  <article class="story inbox-item"><div class="rubric"><span>{{ item.platform_hint }}</span> · <time>{{ item.created_at }}</time></div>
+    <h3>{{ item.title_candidate or '分享内容' }}</h3><p class="preserve">{{ item.raw_text }}</p>
+    {% if item.excerpt %}<blockquote>{{ item.excerpt }}</blockquote>{% endif %}
+    {% if item.event_id %}<a href="{{ event_href(item.event_id) }}">查看关联事件 →</a>{% endif %}
+    {% if item.status == 'needs_context' %}
+    <form method="post" action="/api/inbox/{{ item.id }}/excerpt" hx-post="/api/inbox/{{ item.id }}/excerpt" hx-target="#inbox-list" hx-swap="outerHTML">
+      <label for="excerpt-{{ item.id }}">待补充 · 这条分享有什么看点？</label>
+      <textarea id="excerpt-{{ item.id }}" name="excerpt" rows="2" required maxlength="10000"></textarea>
+      <button>补充摘录</button>
+    </form>{% endif %}
+  </article>
+  {% else %}<p class="empty">收件箱还是空的。粘贴第一条分享，即可留待回看。</p>{% endfor %}
+</div>

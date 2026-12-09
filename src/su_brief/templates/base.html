@@ -1,0 +1,47 @@
+{% macro source_link(url, label) -%}
+  {% if url and url.startswith(('https://', 'http://')) %}<a href="{{ url }}" rel="noreferrer">{{ label }}</a>{% else %}{{ label }}{% endif %}
+{%- endmacro %}
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}今日早报{% endblock %} · {{ profile.brand_name }}</title>
+  <link rel="stylesheet" href="{{ asset_prefix }}/style.css">
+  {% if not is_static %}<script src="https://unpkg.com/htmx.org@2.0.4" defer></script>{% endif %}
+</head>
+<body>
+  {% set home = root_prefix ~ ('/index.html' if is_static else '/') %}
+  <a class="skip" href="#main">跳到正文</a>
+  <header class="masthead">
+    <div class="mastline"><a class="brand" href="{{ home }}">{{ profile.brand_name }}</a><span>{{ profile.tagline }}</span></div>
+    <nav aria-label="主导航"><a href="{{ home }}">今日早报</a>
+      {% if is_static %}<a href="{{ root_prefix }}/feed.json">JSON 订阅源</a>{% else %}<a href="{{ root_prefix }}/inbox">收件箱</a>{% endif %}
+    </nav>
+  </header>
+  {% if is_static %}<p class="public-note">公开样刊 · 已自动隐藏私人收件箱摘录与个人反馈</p>{% endif %}
+  {% if not is_static and requires_token %}
+  <details class="auth"><summary>写入凭证</summary>
+    <label>API Token <input id="api-token" type="password" autocomplete="off" placeholder="反馈或保存摘录时填写"></label>
+  </details>
+  {% endif %}
+  <main id="main">{% block content %}{% endblock %}</main>
+  {% if not is_static %}
+  <p id="write-error" class="write-error" role="alert" hidden></p>
+  <script>
+    const writeError = document.getElementById('write-error');
+    document.addEventListener('htmx:configRequest', event => {
+      writeError.hidden = true;
+      const token = document.getElementById('api-token')?.value;
+      if (token) event.detail.headers['X-API-Token'] = token;
+    });
+    document.addEventListener('htmx:responseError', event => {
+      writeError.textContent = event.detail.xhr.status === 401
+        ? '请在页首「写入凭证」填写有效的 API Token 后重试。'
+        : `保存失败（HTTP ${event.detail.xhr.status}），请检查输入后重试。`;
+      writeError.hidden = false;
+    });
+  </script>
+  {% endif %}
+</body>
+</html>

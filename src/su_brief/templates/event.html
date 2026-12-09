@@ -1,0 +1,36 @@
+{% extends 'base.html' %}
+{% block title %}{{ detail.event.title }}{% endblock %}
+{% block content %}
+<div class="event-heading"><a class="back" href="{{ home }}">← 返回早报</a><p class="dateline">事件溯源 · {{ profile.topic_label(detail.event.topic_id, public=is_static) }}</p>
+  <h1>{{ detail.event.title }}</h1></div>
+<section class="section"><h2>证据版本时间线</h2>
+  <ol class="timeline">{% for e in detail.evidences|sort(attribute='captured_at', reverse=true) if not is_static or e.visibility == 'public' %}
+    <li><div class="dateline"><time>{{ e.captured_at }}</time> · {{ e.source_name }}</div>
+      <h3>{{ source_link(e.canonical_url, e.title or e.source_name) }}</h3>
+      {% if e.visibility == 'private' %}<strong class="private">用户提供的摘录 · 仅个人可见</strong>{% endif %}
+      {% if e.excerpt %}<blockquote>{{ e.excerpt }}</blockquote>{% endif %}
+      <details><summary>查看证据版本</summary><dl><dt>版本 ID</dt><dd><code>{{ e.id }}</code></dd><dt>内容哈希</dt><dd><code>{{ e.content_hash }}</code></dd></dl>
+        {% if e.body_text %}<p class="preserve">{{ e.body_text }}</p>{% endif %}
+        {% if e.is_truncated %}<small>此版本仅存有部分正文。</small>{% endif %}
+        {% if e.upstream_url %}<p>{{ source_link(e.upstream_url, '查看上游原文') }}</p>{% endif %}
+      </details>
+    </li>{% else %}<li>暂无可展示的证据版本。</li>{% endfor %}
+  </ol>
+</section>
+<section class="section"><h2>渠道发现记录</h2>
+  <ul class="records">{% for d in detail.discoveries %}<li><span class="dateline">{{ d.source_id }} · 采集于 {{ d.fetched_at }}</span><br>
+    {{ source_link(d.raw_url, d.title or d.canonical_url) }}{% if d.published_at %}<small> · 发布于 {{ d.published_at }}</small>{% endif %}</li>
+  {% else %}<li>暂无渠道记录。</li>{% endfor %}</ul>
+</section>
+{% if not is_static %}
+<section class="section"><h2>关联的收件箱摘录</h2>
+  {% for item in detail.inbox_items %}<div class="private-note"><strong class="private">用户提供的摘录 · 仅个人可见</strong><p class="preserve">{{ item.excerpt or item.raw_text }}</p></div>
+  {% else %}<p class="muted">暂无关联的私人摘录。</p>{% endfor %}
+</section>
+<section class="section"><h2>历史入刊记录</h2><ul class="records">
+  {% for entry in detail.brief_appearances %}<li><a href="{{ root_prefix }}/?date={{ entry.issue_date }}">{{ entry.issue_date }}</a> · {{ bucket_labels[entry.bucket] }} · 第 {{ entry.slot }} 则{% if entry.backfill_reason %}<br>{{ entry.backfill_reason }}{% endif %}</li>
+  {% else %}<li>暂无入刊记录。</li>{% endfor %}</ul>
+</section>
+{% with event_id=detail.event.id, feedback=detail.feedback %}{% include 'partials/feedback_bar.html' %}{% endwith %}
+{% endif %}
+{% endblock %}

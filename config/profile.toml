@@ -1,0 +1,129 @@
+# 溯 (su-brief) 个人兴趣与破茧配置（参考 L 站极客阅读口味）
+
+brand_name = "溯"
+tagline = "定制热点 · 破茧视角 · 原文可溯"
+timezone = "Asia/Shanghai"
+
+# 全局屏蔽词（命中直接过滤，不进刊）
+muted_keywords = [
+  "赌博",
+  "私服",
+  "外挂售卖",
+  "代充",
+  "开盒",
+]
+
+[quota]
+total = 8
+contrast = 1
+explore = 2
+core = 5
+
+[saturation]
+event_cooldown_days = 7
+topic_window_issues = 3
+topic_decay_factor = 0.8
+max_per_topic_per_issue = 2
+
+[feedback]
+useful_delta = 1.0
+noise_delta = -1.0
+serendipity_delta = 2.0
+max_adjust_ratio = 0.20
+half_life_days = 30.0
+
+# ---- 4 个核心兴趣（主位 5 条）----
+
+[[interests]]
+id = "agent_coding"
+label = "Agent 与 AI 编程"
+public_label = "Agent 与 AI 编程"
+weight = 1.25
+domains = ["ai", "tech"]
+keywords = [
+  "agent", "agents", "agentic", "mcp", "tool use", "function calling",
+  "claude", "codex", "cursor", "copilot", "swe-bench", "harness",
+  "coding", "llm", "reasoning", "prompt", "workflow", "skill", "skills",
+  "智能体", "大模型", "编程助手", "工作流", "上下文",
+]
+
+[[interests]]
+id = "ai_deals"
+label = "AI 羊毛与降本情报"
+public_label = "模型定价与开发者福利"
+weight = 1.15
+domains = ["ai", "tech"]
+keywords = [
+  "free", "pricing", "price", "credit", "credits", "quota", "rate limit",
+  "discount", "open weights", "open-weight", "open source model", "api",
+  "quantization", "gguf", "local llm", "ollama", "vllm", "small model",
+  "student", "grant", "beta", "tier", "cheaper", "cost", "token",
+  "免费", "额度", "降价", "羊毛", "白嫖", "限免", "开源模型", "平替", "低价", "内测", "学生包",
+]
+
+[[interests]]
+id = "open_source_dev"
+label = "开源神器与开发调优"
+public_label = "开源工具与工程调优"
+weight = 1.0
+domains = ["tech", "ai"]
+keywords = [
+  "github", "open source", "self-host", "self-hosted", "docker", "sqlite",
+  "python", "rust", "fastapi", "cli", "terminal", "linux", "deploy",
+  "benchmark", "latency", "performance", "database", "compiler", "release",
+  "开源", "自托管", "部署", "调优", "性能", "数据库", "工具",
+]
+
+[[interests]]
+id = "gaming_digital"
+label = "游戏与数字生活"
+public_label = "游戏行业与数字产品"
+weight = 0.75
+domains = ["gaming"]
+keywords = [
+  "游戏", "独立游戏", "steam", "玩法", "战斗系统", "引擎", "重制", "开发",
+  "工作室", "cozy", "rpg", "arpg", "玩家", "评分", "发售", "demo",
+]
+
+# ---- 4 个跨界破茧问题（跨界位 2 条：外部领域 × 可迁移问题）----
+
+[[explore_questions]]
+id = "cost_alternative"
+label = "省钱与平替"
+description = "如何用极低成本做到 80% 效果，或拆解商业定价与付费套路"
+keywords = [
+  "pricing", "cost", "cheap", "free", "alternative", "budget", "monetization",
+  "subscription", "open source", "replace",
+  "成本", "省钱", "平替", "定价", "免费", "买断", "氪金", "商业化", "预算", "订阅", "性价比",
+]
+
+[[explore_questions]]
+id = "pitfall_debunk"
+label = "真实避坑与反吹水"
+description = "跑分/宣传好看但实战翻车、停服跑路、隐私安全或风控教训"
+keywords = [
+  "postmortem", "outage", "bug", "flaw", "broken", "security", "vulnerability",
+  "privacy", "regression", "controversy", "criticism", "fail", "shutdown",
+  "myth", "overhyped", "scam",
+  "翻车", "踩坑", "避雷", "争议", "事故", "停服", "封号", "风控", "教训", "复盘", "漏洞", "崩了", "差评",
+]
+
+[[explore_questions]]
+id = "automation_efficiency"
+label = "自动化与提效"
+description = "跨行业别人如何用工程方法、流程或工具把脏活累活自动化"
+keywords = [
+  "automation", "automate", "pipeline", "latency", "optimize", "optimization",
+  "architecture", "scaling", "speedup", "cache", "workflow", "tooling",
+  "自动化", "提效", "优化", "底层", "架构", "延迟", "卡顿", "流程", "效率", "工具链", "批处理",
+]
+
+[[explore_questions]]
+id = "new_paradigm"
+label = "好玩的新范式"
+description = "独立开发变现、反常规产品设计、有趣的交互或社区治理思路"
+keywords = [
+  "indie", "solo", "design", "ux", "interface", "experiment", "community",
+  "governance", "moderation", "novel", "creative", "prototype",
+  "独立开发", "不按常理", "爆款", "设计", "交互", "范式", "社区", "治理", "创意", "新解法", "慢下来", "上班",
+]

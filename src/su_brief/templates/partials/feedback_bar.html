@@ -1,0 +1,8 @@
+<form class="feedback" aria-label="个人反馈" method="post" action="/api/feedback" hx-post="/api/feedback" hx-target="this" hx-swap="outerHTML">
+  <input type="hidden" name="event_id" value="{{ event_id }}">
+  {% for vote, label in [('useful', '有用'), ('noise', '噪声'), ('serendipity', '破茧惊喜')] %}
+    {% set active = feedback and feedback.vote == vote %}
+    <button name="{{ 'clear_vote' if active else 'vote' }}" value="{{ 'true' if active else vote }}" aria-pressed="{{ 'true' if active else 'false' }}">{{ label }}</button>
+  {% endfor %}
+  <button name="toggle_bookmark" value="true" aria-pressed="{{ 'true' if feedback and feedback.bookmarked else 'false' }}">{{ '已收藏' if feedback and feedback.bookmarked else '收藏' }}</button>
+</form>

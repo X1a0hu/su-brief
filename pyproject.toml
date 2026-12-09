@@ -1,0 +1,34 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "su-brief"
+version = "0.1.0"
+description = "溯 — 个人定制热点发现与破茧早报系统"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "httpx>=0.28.0",
+    "jinja2>=3.1.4",
+    "openai>=1.60.0",
+    "pydantic>=2.10.0",
+    "python-multipart>=0.0.18",
+    "uvicorn>=0.34.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3.0",
+]
+
+[project.scripts]
+su = "su_brief.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/su_brief"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

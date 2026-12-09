@@ -1,0 +1,81 @@
+# 溯 (su-brief) 数据源配置
+# v0.1 首发 3 个已实测免登录源；新增 RSS/Atom 只需追加 [[sources]]
+
+stale_days = 14
+default_timeout_seconds = 12
+default_max_items = 30
+
+# 受限社媒/论坛域名：Inbox 绝不自动发起 HTTP 请求，也不展开短链
+no_fetch_domains = [
+  "x.com",
+  "twitter.com",
+  "t.co",
+  "xiaohongshu.com",
+  "xhslink.com",
+  "okjike.com",
+  "web.okjike.com",
+  "m.okjike.com",
+  "linux.do",
+]
+
+[[sources]]
+id = "hf_blog"
+name = "Hugging Face Blog"
+adapter = "rss"
+url = "https://huggingface.co/blog/feed.xml"
+domain = "ai"
+enabled = true
+max_items = 25
+timeout_seconds = 12
+
+[[sources]]
+id = "yystv"
+name = "游研社"
+adapter = "rss"
+url = "https://www.yystv.cn/rss/feed"
+domain = "gaming"
+enabled = true
+max_items = 25
+timeout_seconds = 12
+
+[[sources]]
+id = "hn_top"
+name = "Hacker News"
+adapter = "hn"
+url = "https://hacker-news.firebaseio.com/v0"
+domain = "tech"
+enabled = true
+max_items = 25
+timeout_seconds = 12
+
+# ---- 可随时把 enabled 改为 true 启用的扩展源（均已实测 200 OK）----
+
+[[sources]]
+id = "openai_news"
+name = "OpenAI News"
+adapter = "rss"
+url = "https://openai.com/news/rss.xml"
+domain = "ai"
+enabled = false
+max_items = 15
+timeout_seconds = 12
+
+[[sources]]
+id = "simon_willison"
+name = "Simon Willison"
+adapter = "rss"
+url = "https://simonwillison.net/atom/everything/"
+domain = "ai"
+enabled = false
+max_items = 20
+timeout_seconds = 12
+
+[[sources]]
+id = "gh_openai_python"
+name = "openai-python Releases"
+adapter = "rss"
+url = "https://github.com/openai/openai-python/releases.atom"
+domain = "ai"
+enabled = false
+max_items = 10
+timeout_seconds = 12
