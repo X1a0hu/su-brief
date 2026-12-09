@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BookOpen, Newspaper, RotateCcw } from 'lucide-react';
+import { BookOpen, RotateCcw } from 'lucide-react';
+
+const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+
+function formatIssueHeading(iso?: string) {
+  if (!iso) return '今日早报';
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (!match) return iso;
+  const d = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  if (Number.isNaN(d.getTime())) return iso;
+  return `${d.getMonth() + 1}月${d.getDate()}日 ${weekdays[d.getDay()]}`;
+}
 import { getBundle, getMeta, isStatic, message, readLive, topicOf, writeLive } from './api';
 import {
   buckets,
@@ -274,14 +285,12 @@ export default function App() {
             onSaved={() => setSaved(!saved)}
             onRun={run}
           />
-          <main className="min-w-0">
+          <main className="feed-main">
             <div className="mast">
-              <div className="kicker">
-                <Newspaper size={15} />
-                每日早报
-              </div>
+              <div className="kicker">你的每日简报</div>
               <div className="mast-title">
-                <h1>{issue?.issue_date || '今日早报'}</h1>
+                <h1>{formatIssueHeading(issue?.issue_date)}</h1>
+                {issue?.issue_date && <span className="mast-date-sub">{issue.issue_date}</span>}
                 {issue?.status && (
                   <span className="status">
                     <i />
@@ -293,7 +302,7 @@ export default function App() {
               {issue && (
                 <div className="issue-stats">
                   <strong>
-                    本期 <b>{items.length}</b> 则
+                    共 <b>{items.length}</b> 则
                   </strong>
                   {buckets.map((b) => (
                     <span key={b}>
@@ -302,7 +311,7 @@ export default function App() {
                     </span>
                   ))}
                   {filtered && (
-                    <button className="text-action" onClick={reset}>
+                    <button className="text-action accent" onClick={reset}>
                       <RotateCcw size={13} />
                       清空筛选
                     </button>
@@ -337,16 +346,18 @@ export default function App() {
                 )}
               </div>
             ) : visible.length ? (
-              visible.map((c) => (
-                <BriefCardItem
-                  key={c.event_id}
-                  card={c}
-                  onOpen={() => openEvent(c.event_id)}
-                  feedback={feedback[c.event_id]}
-                  busy={busyIds.has(c.event_id)}
-                  onAction={(a) => void reactTo(c.event_id, a)}
-                />
-              ))
+              <div className="cards-stack">
+                {visible.map((c) => (
+                  <BriefCardItem
+                    key={c.event_id}
+                    card={c}
+                    onOpen={() => openEvent(c.event_id)}
+                    feedback={feedback[c.event_id]}
+                    busy={busyIds.has(c.event_id)}
+                    onAction={(a) => void reactTo(c.event_id, a)}
+                  />
+                ))}
+              </div>
             ) : (
               <div className="empty">
                 <h2>{filtered ? '没有符合筛选条件的条目' : '本期暂无条目'}</h2>
