@@ -1,0 +1,104 @@
+# 个人私有数据源配置模板（复制为 config/sources.local.toml 后生效）
+# 注意：config/sources.local.toml 已加入 .gitignore，绝不会被 git 提交到公开仓库。
+# 密码与 Token 一律写在 .env 中，这里只填写环境变量名（*_env）。
+# imap / x 适配器默认 visibility = "private"：仅出现在本机 Web 早报与飞书推送，
+# 执行 su export 或访问 /feed.json、/llms.txt 时会自动剥离纯私有卡片。
+
+# 也可以覆盖 config/sources.toml 中已有的公开源（同 id 覆盖）：
+# [[sources]]
+# id = "openai_news"
+# name = "OpenAI News"
+# adapter = "rss"
+# url = "https://openai.com/news/rss.xml"
+# domain = "ai"
+# enabled = true
+
+# ---- 1. L 站 (linux.do) 邮件摘要 / 关注板块通知（通过个人邮箱 IMAP 只读拉取）----
+# 步骤：
+#   1) 在 linux.do 个人偏好设置 → 电子邮件中开启「活动摘要」或对关注分类/标签设 Watching/Tracking；
+#   2) 在 QQ 邮箱建一条收信规则：发件人包含 linux.do → 移动到文件夹 LinuxDo（也可用默认 INBOX）；
+#   3) 在 .env 填入 IMAP_USERNAME（完整邮箱）和 IMAP_PASSWORD（16 位 IMAP 授权码）。
+[[sources]]
+id = "linuxdo_mail"
+name = "Linux.do 邮件摘要"
+adapter = "imap"
+domain = "ai"
+enabled = false
+max_items = 20
+timeout_seconds = 15
+[sources.options]
+host = "imap.qq.com"
+port = 993
+username_env = "IMAP_USERNAME"
+password_env = "IMAP_PASSWORD"
+folder = "INBOX"
+sender_contains = ["linux.do"]
+# subject_contains = ["摘要", "新话题"]
+# 开启后会把 Discourse 活动摘要邮件里的多条 /t/<slug>/<id> 话题拆成独立条目
+split_digest_links = true
+
+# ---- 2. 通用 AI Newsletter 邮箱订阅示例 ----
+# [[sources]]
+# id = "ai_newsletters"
+# name = "AI Newsletter"
+# adapter = "imap"
+# domain = "ai"
+# enabled = false
+# max_items = 15
+# [sources.options]
+# host = "imap.qq.com"
+# port = 993
+# username_env = "IMAP_USERNAME"
+# password_env = "IMAP_PASSWORD"
+# folder = "Newsletters"
+# split_digest_links = false
+
+# ---- 3. X (Twitter) 官方 API v2 · 专属 List（最推荐，省钱且信噪比高）----
+# 在 X 把最关注的 20-30 个博主放进一个 List，URL 中的数字即为 list_id。
+# 建议同时在 X Developer Console 设置月度消费上限；代码会用 SQLite source_cursors 自动记录 since_id 增量拉取。
+[[sources]]
+id = "x_ai_list"
+name = "X 核心关注 List"
+adapter = "x"
+url = "https://api.x.com/2"
+domain = "ai"
+enabled = false
+max_items = 25
+timeout_seconds = 15
+[sources.options]
+feed_type = "list"          # 可选: "list" | "timeline" | "bookmarks"
+list_id = "替换为你的ListID"
+token_env = "X_BEARER_TOKEN"
+exclude_retweets = true
+exclude_replies = true
+
+# ---- 4. X 关注主页倒序时间线（先填 .env 中 X_CLIENT_ID 并运行 uv run su x-auth）----
+# user_id 可留空，会自动读取 data/x_oauth.json 中授权登录账号的数字 ID；token 到期自动刷新
+# [[sources]]
+# id = "x_following"
+# name = "X 我的关注"
+# adapter = "x"
+# url = "https://api.x.com/2"
+# domain = "ai"
+# enabled = false
+# max_items = 30
+# [sources.options]
+# auth = "oauth2"
+# feed_type = "timeline"
+# token_file = "data/x_oauth.json"
+# exclude_retweets = true
+# exclude_replies = true
+
+# ---- 5. X 个人书签（复用同一次 su x-auth 授权）----
+# [[sources]]
+# id = "x_bookmarks"
+# name = "X 书签"
+# adapter = "x"
+# url = "https://api.x.com/2"
+# domain = "ai"
+# enabled = false
+# max_items = 20
+# [sources.options]
+# auth = "oauth2"
+# feed_type = "bookmarks"
+# token_file = "data/x_oauth.json"

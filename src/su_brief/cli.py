@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import sqlite3
 import sys
 from contextlib import closing
@@ -15,6 +16,7 @@ from .db import Database
 from .delivery import send_brief
 from .export import export_public_site
 from .models import load_settings
+from .sources.x_oauth import DEFAULT_REDIRECT_URI, read_client_id, run_interactive_auth
 from .web import create_app
 
 
@@ -25,6 +27,11 @@ def parser() -> argparse.ArgumentParser:
     push = commands.add_parser("push", help="推送指定或最新刊期")
     export = commands.add_parser("export", help="导出公开静态样刊")
     serve = commands.add_parser("serve", help="启动本地 Web 站")
+    x_auth = commands.add_parser("x-auth", help="授权访问自己的 X 时间线和书签")
+    x_auth.add_argument("--manual", action="store_true", help="手动粘贴回调 URL")
+    x_auth.add_argument("--no-browser", action="store_true", help="仅打印授权链接")
+    x_auth.add_argument("--token-file", type=Path, default=Path("data/x_oauth.json"), help="令牌保存路径")
+    x_auth.add_argument("--timeout", type=int, default=180, help="等待本地回调的秒数")
     commands.add_parser("status", help="查看数据库与最近运行")
     for command in (run, push, export):
         command.add_argument("--date", type=date.fromisoformat, metavar="YYYY-MM-DD", help="刊期日期")
@@ -50,6 +57,14 @@ def main(argv: list[str] | None = None) -> int:
         return 1 if exc.code else 0
     try:
         settings = load_settings()
+        if args.command == "x-auth":
+            path = settings.project_root / args.token_file
+            token = run_interactive_auth(client_id=read_client_id("X_CLIENT_ID"), token_path=path,
+                                         redirect_uri=os.environ.get("X_REDIRECT_URI") or DEFAULT_REDIRECT_URI,
+                                         client_secret=os.environ.get("X_CLIENT_SECRET") or None, manual=args.manual,
+                                         open_browser=not args.no_browser, timeout_seconds=args.timeout)
+            print(f"X 授权成功 @{token.username} (id={token.user_id})，令牌已保存到 {path}")
+            return 0
         if args.command == "serve":
             uvicorn.run(create_app(settings), host=args.host, port=args.port)
             return 0

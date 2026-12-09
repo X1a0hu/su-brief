@@ -15,7 +15,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ValidationError
 
 from .db import Database
-from .export import PACKAGE_DIR, build_llms_txt, build_public_feed, public_issue, templates
+from .export import PACKAGE_DIR, build_llms_txt, build_public_feed, private_source_ids, public_issue, templates
 from .models import (
     FeedbackRequest, InboxAppendExcerptRequest, InboxCreateRequest, Settings,
     load_profile_config, load_settings, load_sources_config,
@@ -155,7 +155,7 @@ def create_app(settings: Settings | None = None, *, frontend_dist: Path | None =
             issue = db.get_issue(date) if date else None
             if date is not None and issue is None:
                 raise HTTPException(404, "找不到这个刊期")
-            return {"issue": public_issue(issue, public_labels=False) if issue else None,
+            return {"issue": issue,
                     "feedback_map": db.get_feedback_map([card.event_id for card in issue.items]) if issue else {},
                     "issue_dates": db.list_issue_dates(), "counts": db.get_counts()}
 
@@ -187,7 +187,7 @@ def create_app(settings: Settings | None = None, *, frontend_dist: Path | None =
         issue = latest_issue()
         if issue is None:
             raise HTTPException(404, "找不到这个刊期")
-        return build_public_feed(issue)
+        return build_public_feed(issue, hidden_source_ids=private_source_ids(settings.project_root))
 
     @app.get("/api/issues/{issue_date}")
     def get_issue(issue_date: str):
@@ -196,7 +196,7 @@ def create_app(settings: Settings | None = None, *, frontend_dist: Path | None =
             issue = db.get_issue(date) if date else None
             if issue is None:
                 raise HTTPException(404, "找不到这个刊期")
-            return public_issue(issue, public_labels=False)
+            return public_issue(issue, public_labels=False, hidden_source_ids=private_source_ids(settings.project_root))
 
     def inbox_list(request: Request, db: Database, notice: str):
         return render(request, "partials/inbox_list.html", items=db.list_inbox_items(), notice=notice)

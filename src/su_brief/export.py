@@ -1,6 +1,7 @@
 """从冻结刊期生成可离线阅读的公开样刊。"""
 
 import json
+import re
 from base64 import b64encode
 from contextlib import closing
 from pathlib import Path
@@ -11,7 +12,7 @@ from urllib.parse import quote
 from fastapi.templating import Jinja2Templates
 
 from .db import Database
-from .models import BriefIssue, ProfileConfig, Settings, load_profile_config
+from .models import BriefIssue, ProfileConfig, Settings, load_profile_config, load_sources_config
 
 PACKAGE_DIR = Path(__file__).resolve().parent
 templates = Jinja2Templates(directory=PACKAGE_DIR / "templates")
@@ -21,27 +22,59 @@ BUCKET_LABELS = {
 templates.env.globals["bucket_labels"] = BUCKET_LABELS
 
 
-def public_issue(issue: BriefIssue, *, public_labels: bool = True) -> BriefIssue:
+def private_source_ids(project_root: Path) -> set[str]:
+    return {s.id for s in load_sources_config(project_root).sources if s.effective_visibility == "private"}
+
+
+def public_issue(
+    issue: BriefIssue,
+    *,
+    public_labels: bool = True,
+    drop_private_only: bool = True,
+    hidden_source_ids: set[str] | frozenset[str] = frozenset(),
+) -> BriefIssue:
     result = issue.model_copy(deep=True)
+    kept = []
     for card in result.items:
         private_refs = [ref for ref in card.evidence_refs if ref.visibility == "private"]
         card.evidence_refs = [ref for ref in card.evidence_refs if ref.visibility == "public"]
+        if drop_private_only and private_refs and not card.evidence_refs:
+            continue
+        kept.append(card)
         if public_labels:
             private_label = card.topic_label
             if private_label and card.public_topic_label and private_label != card.public_topic_label:
                 card.why_it_matters = card.why_it_matters.replace(private_label, card.public_topic_label)
             card.topic_label = card.public_topic_label
         if private_refs:
-            public_urls = {ref.url for ref in card.evidence_refs}
-            if card.primary_url not in public_urls and any(ref.url == card.primary_url for ref in private_refs):
-                card.primary_url = card.evidence_refs[0].url if card.evidence_refs else ""
+            if card.evidence_refs:
+                # Frozen prose, including model summaries and contrast notes, can cite either source.
+                primary = card.evidence_refs[0]
+                card.title, card.what_happened = primary.title, primary.quote
+                card.primary_url = primary.url
+                card.why_it_matters = f"可从《{primary.title}》核对原文。"
+                card.whats_new = card.contrast_note = None
+                card.is_divergent = False
+                card.unresolved = []
+            else:
+                card.primary_url = ""
             if card.explore_quote and not any(card.explore_quote in ref.quote for ref in card.evidence_refs):
                 card.explore_quote = None
+    if drop_private_only:
+        result.items = kept
+        result.source_results = [
+            r for r in result.source_results if r.visibility == "public" and r.source_id not in hidden_source_ids
+        ]
+        for slot, card in enumerate(kept, 1):
+            card.slot = slot
+        result.bucket_counts = {b: sum(c.bucket == b for c in kept) for b in ("contrast", "explore", "core")}
+        if len(kept) < len(issue.items):
+            result.is_short_issue = True
     return result
 
 
-def build_public_feed(issue: BriefIssue) -> dict[str, Any]:
-    issue = public_issue(issue)
+def build_public_feed(issue: BriefIssue, *, hidden_source_ids: set[str] | frozenset[str] = frozenset()) -> dict[str, Any]:
+    issue = public_issue(issue, hidden_source_ids=hidden_source_ids)
     public_fields = {
         "slot", "event_id", "bucket", "title", "what_happened", "why_it_matters", "whats_new",
         "primary_domain", "public_topic_label", "topic_label", "explore_question_label", "explore_quote",
@@ -72,10 +105,14 @@ def build_llms_txt(issue: BriefIssue | None, profile: ProfileConfig, *, base_url
 def sanitize_public_event_detail(detail: dict[str, Any], profile: ProfileConfig) -> dict[str, Any]:
     event = dict(detail["event"])
     event["topic_label"] = profile.topic_label(event.pop("topic_id", None), public=True)
-    evidence = [row for row in detail["evidences"] if row["visibility"] == "public"]
+    evidence = [dict(row) for row in detail["evidences"] if row["visibility"] == "public"]
     public_ids = {row["id"] for row in evidence}
+    for row in evidence:
+        if any(version not in public_ids for version in re.findall(r'\bev_[0-9a-f]{12}\b', row['note'])):
+            row['note'] = ''
     return {"event": event, "evidences": evidence,
-            "discoveries": [row for row in detail["discoveries"] if row["evidence_version_id"] in public_ids],
+            "discoveries": [row for row in detail["discoveries"] if row["evidence_version_id"] in public_ids
+                            and not row["metrics"].get("_private_discovery")],
             "brief_appearances": detail["brief_appearances"], "inbox_items": [], "feedback": None}
 
 
@@ -101,7 +138,8 @@ def export_public_site(settings: Settings, out_dir: Path, *, issue_date: str | N
         issue = db.get_issue(date) if date else None
         if issue is None:
             raise ValueError("尚无已生成的刊期可导出")
-        context = {"is_static": True, "profile": profile, "issue": public_issue(issue)}
+        issue = public_issue(issue, hidden_source_ids=private_source_ids(settings.project_root))
+        context = {"is_static": True, "profile": profile, "issue": issue}
         for card in issue.items:
             event_id = card.event_id
             if not event_id or any(char in event_id for char in '/\\:*?"<>|\0'):
@@ -109,6 +147,8 @@ def export_public_site(settings: Settings, out_dir: Path, *, issue_date: str | N
             detail = db.get_event_detail(event_id, include_private=False)
             if detail is None:
                 raise ValueError(f"找不到本期事件：{event_id}")
+            # The event's original title may have come from its first, private discovery.
+            detail["event"]["title"] = card.title
             events[event_id] = sanitize_public_event_detail(detail, profile)
             if resolved == "html":
                 pages[f"events/{event_id}.html"] = templates.get_template("event.html").render(
@@ -121,6 +161,10 @@ def export_public_site(settings: Settings, out_dir: Path, *, issue_date: str | N
     pages["feed.json"] = json.dumps(feed, ensure_ascii=False, indent=2) + "\n"
     pages["llms.txt"] = build_llms_txt(issue, profile, base_url=settings.public_base_url)
     (out_dir / "events").mkdir(parents=True, exist_ok=True)
+    for path in (out_dir / "events").iterdir():
+        if (re.fullmatch(r"evt_[0-9a-f]{12}\.(json|html)", path.name) and path.is_file()
+                and f"events/{path.name}" not in pages):
+            path.unlink()
     files = []
     if resolved == "spa":
         html = index.read_text(encoding="utf-8").replace(" crossorigin ", " ")

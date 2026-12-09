@@ -22,12 +22,20 @@ RunStatus = Literal["live", "degraded", "replay", "dry_run", "done", "uncertain"
 class SourceConfig(BaseModel):
     id: str
     name: str
-    adapter: Literal["rss", "hn"]
-    url: str
+    adapter: Literal["rss", "hn", "imap", "x"]
+    url: str = ""
     domain: str = "general"
     enabled: bool = True
     max_items: int = 25
     timeout_seconds: float = 12.0
+    visibility: Visibility | None = None
+    options: dict[str, Any] = Field(default_factory=dict)
+
+    @property
+    def effective_visibility(self) -> Visibility:
+        if self.visibility is not None:
+            return self.visibility
+        return "private" if self.adapter in ("imap", "x") else "public"
 
 
 class SourcesFileConfig(BaseModel):
@@ -136,6 +144,7 @@ class FetchedItem(BaseModel):
     content_hash: str
     outbound_links: list[str] = Field(default_factory=list)
     metrics: dict[str, Any] = Field(default_factory=dict)
+    visibility: Visibility = "public"
 
 
 class SourceFetchResult(BaseModel):
@@ -147,6 +156,7 @@ class SourceFetchResult(BaseModel):
     stale_filtered: int = 0
     duration_ms: int = 0
     error: str | None = None
+    visibility: Visibility = "public"
 
 
 class SnapshotFile(BaseModel):
@@ -323,9 +333,27 @@ def load_settings(project_root: Path | None = None) -> Settings:
     )
 
 
-def load_sources_config(project_root: Path) -> SourcesFileConfig:
-    data = tomllib.loads((project_root / "config" / "sources.toml").read_text(encoding="utf-8"))
-    return SourcesFileConfig.model_validate(data)
+def load_sources_config(project_root: Path, *, include_local: bool = True) -> SourcesFileConfig:
+    base_data = tomllib.loads((project_root / "config" / "sources.toml").read_text(encoding="utf-8"))
+    base_cfg = SourcesFileConfig.model_validate(base_data)
+    local_path = project_root / "config" / "sources.local.toml"
+    if not include_local or not local_path.exists():
+        return base_cfg
+
+    local_data = tomllib.loads(local_path.read_text(encoding="utf-8"))
+    merged_sources: dict[str, SourceConfig] = {s.id: s for s in base_cfg.sources}
+    for raw_src in local_data.get("sources", []):
+        src = SourceConfig.model_validate(raw_src)
+        merged_sources[src.id] = src
+
+    no_fetch = list(dict.fromkeys([*base_cfg.no_fetch_domains, *local_data.get("no_fetch_domains", [])]))
+    return SourcesFileConfig(
+        stale_days=int(local_data.get("stale_days", base_cfg.stale_days)),
+        default_timeout_seconds=float(local_data.get("default_timeout_seconds", base_cfg.default_timeout_seconds)),
+        default_max_items=int(local_data.get("default_max_items", base_cfg.default_max_items)),
+        no_fetch_domains=no_fetch,
+        sources=list(merged_sources.values()),
+    )
 
 
 def load_profile_config(project_root: Path) -> ProfileConfig:

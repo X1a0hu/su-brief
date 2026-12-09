@@ -117,23 +117,40 @@ class Database:
         with self._lock:
             self.conn.close()
 
+    def get_source_cursors(self) -> dict[str, str]:
+        return {r['source_id']: r['cursor'] for r in self._rows('SELECT source_id,cursor FROM source_cursors')}
+
+    def set_source_cursor(self, source_id: str, cursor: str) -> None:
+        with self._write() as conn:
+            conn.execute('''INSERT INTO source_cursors (source_id,cursor,updated_at) VALUES (?,?,?)
+                ON CONFLICT(source_id) DO UPDATE SET cursor=excluded.cursor,updated_at=excluded.updated_at''',
+                (source_id, cursor, now_iso_utc()))
+
     def record_fetched_item(self, item: FetchedItem) -> tuple[str, bool, bool]:
         url = normalize_url(item.canonical_url)
         with self._write() as conn:
-            existing = self._one('SELECT id FROM evidence_versions WHERE canonical_url=? AND content_hash=?',
+            existing = self._one('SELECT id,visibility FROM evidence_versions WHERE canonical_url=? AND content_hash=?',
                                  (url, item.content_hash))
             evidence_id = existing['id'] if existing else 'ev_' + sha256_text(url + '\n' + item.content_hash)[:12]
             if not existing:
                 conn.execute('''INSERT INTO evidence_versions (id,canonical_url,upstream_url,source_name,title,
-                    content_hash,excerpt,body_text,outbound_links_json,captured_at) VALUES (?,?,?,?,?,?,?,?,?,?)''',
+                    content_hash,excerpt,body_text,outbound_links_json,captured_at,visibility) VALUES (?,?,?,?,?,?,?,?,?,?,?)''',
                     (evidence_id, url, normalize_url(item.upstream_url) if item.upstream_url else None,
                      item.source_name, item.title, item.content_hash, item.excerpt, item.body_text,
-                     _json(item.outbound_links), item.fetched_at))
+                     _json(item.outbound_links), item.fetched_at, item.visibility))
+            elif existing['visibility'] == 'private' and item.visibility == 'public':
+                conn.execute('''UPDATE evidence_versions SET visibility='public', source_name=?,title=?,excerpt=?,
+                    body_text=?,outbound_links_json=?,upstream_url=? WHERE id=?''', (item.source_name, item.title,
+                    item.excerpt, item.body_text, _json(item.outbound_links),
+                    normalize_url(item.upstream_url) if item.upstream_url else None, evidence_id))
+            metrics = dict(item.metrics)
+            if item.visibility == 'private':
+                metrics['_private_discovery'] = True
             inserted = conn.execute('''INSERT INTO discoveries (source_id,external_id,raw_url,canonical_url,
                 title,domain,published_at,fetched_at,metrics_json,evidence_version_id) VALUES (?,?,?,?,?,?,?,?,?,?)
                 ON CONFLICT(source_id,external_id) DO NOTHING''',
                 (item.source_id, item.external_id, item.raw_url, url, item.title, item.domain,
-                 item.published_at, item.fetched_at, _json(item.metrics), evidence_id)).rowcount
+                 item.published_at, item.fetched_at, _json(metrics), evidence_id)).rowcount
             return evidence_id, existing is None, bool(inserted)
 
     def upsert_event_for_evidence(self, *, canonical_key: str | None, title: str, primary_domain: str,
@@ -170,7 +187,8 @@ class Database:
         for ev in evidences:
             ev['outbound_links'] = json.loads(ev['outbound_links_json'])
         discoveries = self._rows('SELECT d.*' + joined + ''' JOIN discoveries d ON d.evidence_version_id=v.id
-            WHERE ee.event_id=?''' + visibility + ' ORDER BY d.id', (event_id,))
+            WHERE ee.event_id=?''' + visibility + ('' if include_private else
+            " AND coalesce(json_extract(d.metrics_json,'$._private_discovery'),0)=0") + ' ORDER BY d.id', (event_id,))
         for d in discoveries:
             d['metrics'] = json.loads(d['metrics_json'])
         return evidences, discoveries

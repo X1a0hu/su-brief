@@ -1,9 +1,10 @@
-# 溯 (su-brief) 数据源配置
-# v0.1 首发 3 个已实测免登录源；新增 RSS/Atom 只需追加 [[sources]]
+# 溯 (su-brief) 公开数据源配置
+# 全部为免登录公开 RSS/Atom 或官方公开 API；新增源只需追加 [[sources]]。
+# 个人私有源（如 IMAP 邮箱摘要、X API）请放在被 .gitignore 忽略的 config/sources.local.toml。
 
 stale_days = 14
 default_timeout_seconds = 12
-default_max_items = 30
+default_max_items = 25
 
 # 受限社媒/论坛域名：Inbox 绝不自动发起 HTTP 请求，也不展开短链
 no_fetch_domains = [
@@ -18,6 +19,8 @@ no_fetch_domains = [
   "linux.do",
 ]
 
+# ==================== AI 与 Agent 一手 / 深度博主（5）====================
+
 [[sources]]
 id = "hf_blog"
 name = "Hugging Face Blog"
@@ -25,18 +28,50 @@ adapter = "rss"
 url = "https://huggingface.co/blog/feed.xml"
 domain = "ai"
 enabled = true
-max_items = 25
+max_items = 20
 timeout_seconds = 12
 
 [[sources]]
-id = "yystv"
-name = "游研社"
+id = "simon_willison"
+name = "Simon Willison"
 adapter = "rss"
-url = "https://www.yystv.cn/rss/feed"
-domain = "gaming"
+url = "https://simonwillison.net/atom/everything/"
+domain = "ai"
 enabled = true
-max_items = 25
+max_items = 20
 timeout_seconds = 12
+
+[[sources]]
+id = "deepmind_blog"
+name = "Google DeepMind Blog"
+adapter = "rss"
+url = "https://deepmind.google/blog/rss.xml"
+domain = "ai"
+enabled = true
+max_items = 15
+timeout_seconds = 12
+
+[[sources]]
+id = "latent_space"
+name = "Latent Space"
+adapter = "rss"
+url = "https://www.latent.space/feed"
+domain = "ai"
+enabled = true
+max_items = 15
+timeout_seconds = 12
+
+[[sources]]
+id = "interconnects"
+name = "Interconnects"
+adapter = "rss"
+url = "https://www.interconnects.ai/feed"
+domain = "ai"
+enabled = true
+max_items = 15
+timeout_seconds = 12
+
+# ==================== 开源工程与极客社区（5）====================
 
 [[sources]]
 id = "hn_top"
@@ -48,8 +83,135 @@ enabled = true
 max_items = 25
 timeout_seconds = 12
 
-# ---- 可随时把 enabled 改为 true 启用的扩展源（均已实测 200 OK）----
+[[sources]]
+id = "lobsters"
+name = "Lobsters"
+adapter = "rss"
+url = "https://lobste.rs/rss"
+domain = "tech"
+enabled = true
+max_items = 20
+timeout_seconds = 12
 
+[[sources]]
+id = "ruanyifeng"
+name = "阮一峰的网络日志"
+adapter = "rss"
+url = "https://www.ruanyifeng.com/blog/atom.xml"
+domain = "tech"
+enabled = true
+max_items = 10
+timeout_seconds = 12
+
+[[sources]]
+id = "cloudflare_blog"
+name = "Cloudflare Blog"
+adapter = "rss"
+url = "https://blog.cloudflare.com/rss/"
+domain = "tech"
+enabled = true
+max_items = 15
+timeout_seconds = 12
+
+[[sources]]
+id = "sspai"
+name = "少数派"
+adapter = "rss"
+url = "https://sspai.com/feed"
+domain = "tech"
+enabled = true
+max_items = 15
+timeout_seconds = 12
+
+# ==================== 游戏与行业（2）====================
+
+[[sources]]
+id = "yystv"
+name = "游研社"
+adapter = "rss"
+url = "https://www.yystv.cn/rss/feed"
+domain = "gaming"
+enabled = true
+max_items = 20
+timeout_seconds = 12
+
+[[sources]]
+id = "gcores"
+name = "机核 GCORES"
+adapter = "rss"
+url = "https://www.gcores.com/rss"
+domain = "gaming"
+enabled = true
+max_items = 20
+timeout_seconds = 12
+
+# ==================== 跨界破茧 · 外部领域（3）====================
+# domain 位于核心兴趣之外，供 explore（2 位）匹配「可迁移问题」打破信息茧房
+
+[[sources]]
+id = "quantamagazine"
+name = "Quanta Magazine"
+adapter = "rss"
+url = "https://www.quantamagazine.org/feed/"
+domain = "science"
+enabled = true
+max_items = 15
+timeout_seconds = 12
+
+[[sources]]
+id = "stratechery"
+name = "Stratechery"
+adapter = "rss"
+url = "https://stratechery.com/feed/"
+domain = "business"
+enabled = true
+max_items = 15
+timeout_seconds = 12
+
+[[sources]]
+id = "nngroup"
+name = "Nielsen Norman Group"
+adapter = "rss"
+url = "https://www.nngroup.com/feed/rss/"
+domain = "design"
+enabled = true
+max_items = 15
+timeout_seconds = 12
+
+# ==================== 可选预置源（按需改 enabled = true）====================
+# 也可在 config/sources.local.toml 中用相同 id 覆盖开关，避免改动公开仓库配置。
+
+[[sources]]
+id = "google_ai_blog"
+name = "Google AI Blog"
+adapter = "rss"
+url = "https://blog.google/technology/ai/rss/"
+domain = "ai"
+enabled = false
+max_items = 15
+timeout_seconds = 12
+
+[[sources]]
+id = "raschka_ai"
+name = "Ahead of AI"
+adapter = "rss"
+url = "https://magazine.sebastianraschka.com/feed"
+domain = "ai"
+enabled = false
+max_items = 10
+timeout_seconds = 12
+
+[[sources]]
+id = "baoyu_blog"
+name = "宝玉的分享"
+adapter = "rss"
+url = "https://baoyu.io/feed.xml"
+domain = "ai"
+enabled = false
+max_items = 15
+timeout_seconds = 12
+
+# 注：部分网络环境下 openai.com RSS 偶发 TLS EOF，按需开启
 [[sources]]
 id = "openai_news"
 name = "OpenAI News"
@@ -60,14 +222,46 @@ enabled = false
 max_items = 15
 timeout_seconds = 12
 
+# ---- 开源 Coding Agent / 本地推理 Release（高频发版，默认关闭防刷屏）----
+
 [[sources]]
-id = "simon_willison"
-name = "Simon Willison"
+id = "gh_claude_code"
+name = "Claude Code Releases"
 adapter = "rss"
-url = "https://simonwillison.net/atom/everything/"
+url = "https://github.com/anthropics/claude-code/releases.atom"
 domain = "ai"
 enabled = false
-max_items = 20
+max_items = 5
+timeout_seconds = 12
+
+[[sources]]
+id = "gh_openai_codex"
+name = "OpenAI Codex Releases"
+adapter = "rss"
+url = "https://github.com/openai/codex/releases.atom"
+domain = "ai"
+enabled = false
+max_items = 5
+timeout_seconds = 12
+
+[[sources]]
+id = "gh_ollama"
+name = "Ollama Releases"
+adapter = "rss"
+url = "https://github.com/ollama/ollama/releases.atom"
+domain = "ai"
+enabled = false
+max_items = 5
+timeout_seconds = 12
+
+[[sources]]
+id = "gh_vllm"
+name = "vLLM Releases"
+adapter = "rss"
+url = "https://github.com/vllm-project/vllm/releases.atom"
+domain = "ai"
+enabled = false
+max_items = 5
 timeout_seconds = 12
 
 [[sources]]
@@ -77,5 +271,48 @@ adapter = "rss"
 url = "https://github.com/openai/openai-python/releases.atom"
 domain = "ai"
 enabled = false
-max_items = 10
+max_items = 5
+timeout_seconds = 12
+
+# ---- 其他极客 / 游戏 / 跨界预置 ----
+
+# 注：含少量 [推广] 帖子，开启时可按需加入 profile.toml 的 muted_keywords
+[[sources]]
+id = "v2ex_hot"
+name = "V2EX"
+adapter = "rss"
+url = "https://www.v2ex.com/index.xml"
+domain = "tech"
+enabled = false
+max_items = 15
+timeout_seconds = 12
+
+[[sources]]
+id = "gamedeveloper"
+name = "Game Developer"
+adapter = "rss"
+url = "https://www.gamedeveloper.com/rss.xml"
+domain = "gaming"
+enabled = false
+max_items = 15
+timeout_seconds = 12
+
+[[sources]]
+id = "ars_science"
+name = "Ars Technica Science"
+adapter = "rss"
+url = "https://feeds.arstechnica.com/arstechnica/science"
+domain = "science"
+enabled = false
+max_items = 15
+timeout_seconds = 12
+
+[[sources]]
+id = "theverge"
+name = "The Verge"
+adapter = "rss"
+url = "https://www.theverge.com/rss/index.xml"
+domain = "product"
+enabled = false
+max_items = 15
 timeout_seconds = 12

@@ -116,6 +116,20 @@ uv run pytest -q
 
 ---
 
+## 个人私有源配置（L 站邮件摘要 / X API v2）
+
+开源仓库的 `config/sources.toml` 仅保留免登录公开源；个人账号相关信源统一放在本地 **`config/sources.local.toml`**（已写入 `.gitignore`，绝不会上传 GitHub），密码与 Token 仅保存在 `.env`。`imap` 与 `x` 源默认 `visibility = "private"`，**只出现在本机 Web 早报与飞书推送**，`su export`、`/feed.json` 与 `/llms.txt` 会自动剔除纯私有卡片。
+
+```bash
+cp config/sources.local.example.toml config/sources.local.toml
+```
+
+- **L 站（`linux.do`）邮箱 IMAP（免梯、不撞 Cloudflare）**：在 L 站「偏好设置 → 电子邮件」开启活动摘要或对关注板块设 Watching/Tracking，可在 QQ 邮箱建收信规则归档到独立文件夹；在 `.env` 填写 `IMAP_USERNAME` 与 16 位 IMAP 授权码 `IMAP_PASSWORD`，并将 `sources.local.toml` 中的 `linuxdo_mail` 改为 `enabled = true`（`readonly=True` 只读打开，不改邮件已读状态；`split_digest_links = true` 自动拆分 Discourse 多话题摘要）。
+- **X 官方 API v2（`since_id` 增量拉取）**：支持 `list`（建 20–30 个核心博主 List 控成本）、`timeline`（全量关注倒序流）与 `bookmarks`（书签）。
+  - **公开 List（Bearer Token）**：在 `.env` 填入 `X_BEARER_TOKEN` 并启用 `x_ai_list`。
+  - **关注主页 / 书签（OAuth 2.0 PKCE + 自动刷新）**：在 X Developer Console 开启 OAuth 2.0 并把 Callback URI 设为 `http://127.0.0.1:8765/callback`，在 `.env` 填入 `X_CLIENT_ID`（Web App 另填 `X_CLIENT_SECRET`），执行 `uv run su x-auth`（远程/无回调环境加 `--manual`）完成登录；令牌与轮换后的 `refresh_token` 会原子保存在本地 `data/x_oauth.json`（已写入 `.gitignore`），在 `sources.local.toml` 中配置 `auth = "oauth2"` 即可自动沿用当前账号 `user_id` 并在过期或收到 `401` 时自动刷新。
+  - 每次仅发单页请求，并将 `list` / `timeline` 的最大 ID 存入 SQLite `source_cursors` 表避免重复扣费（建议同时在 X Developer Console 设置消费上限）。
+
 ## 路线图
 
 - **v0.1（当前已完成）**：3 源存证 → 保守归组 + 8 条配额 + 反馈修正 → FastAPI + Jinja2/HTMX 动态站 → 飞书卡片推送（含 dry-run）→ 公开静态样刊导出 → 18 项离线 pytest。

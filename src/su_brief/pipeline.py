@@ -97,16 +97,16 @@ def _rank(db, profile, target, trace):
     for group in db.get_active_events_with_evidence():
         event = group['event']
         event_id = event['id']
-        public = [e for e in group['evidences'] if e['visibility'] == 'public']
-        if not public:
+        eligible = [e for e in group['evidences'] if e['role'] != 'inbox']
+        if not eligible:
             continue
         # Use the latest text of each publication to rank it, retaining previous versions in the frozen references.
         latest = {}
-        for ev in sorted(public, key=lambda e: (e['captured_at'], e['added_at'])):
+        for ev in sorted(eligible, key=lambda e: (e['captured_at'], e['added_at'])):
             latest[ev['source_name'], ev['canonical_url']] = ev
         material = sorted(latest.values(), key=lambda e: (bool(e['body_text']), e['captured_at'], len(e['body_text'])), reverse=True)
         primary = material[0]
-        documents = {e['id']: '\n'.join(dict.fromkeys((e['title'], e['excerpt'], e['body_text']))) for e in public}
+        documents = {e['id']: '\n'.join(dict.fromkeys((e['title'], e['excerpt'], e['body_text']))) for e in eligible}
         text = _fold('\n'.join(documents[e['id']] for e in material))
         if any(_matches(text, k) for k in profile.muted_keywords):
             continue
@@ -118,20 +118,21 @@ def _rank(db, profile, target, trace):
             if within_cooldown and current_sig == event['last_published_sig']:
                 continue
             previous = _previous_versions(db, event_id, prior, old_issues)
-            fresh = [e for e in public if e['id'] not in previous]
+            fresh = [e for e in eligible if e['id'] not in previous]
             if within_cooldown and not fresh:
                 continue
             if fresh:
                 whats_new = '新增证据：' + '、'.join(f'{e["source_name"]}《{e["title"]}》({e["id"]})' for e in fresh)
         interest_score, interest = _interest(profile, text, event['primary_domain'])
         topic = interest.id if interest else None
-        ordered = [primary] + [e for e in public if e['id'] != primary['id']]
+        ordered = [primary] + [e for e in eligible if e['id'] != primary['id']]
         refs = [EvidenceRef(evidence_id=e['id'], source_name=e['source_name'], url=e['canonical_url'], title=e['title'],
-                            quote=_quote(e), role=e['role'], captured_at=e['captured_at']) for e in ordered]
+                            quote=_quote(e), role=e['role'], visibility=e['visibility'], captured_at=e['captured_at']) for e in ordered]
         discoveries = group['discoveries']
         published = max((r['published_at'] for r in discoveries if r['published_at']), default=None)
         age = max(0, (target - datetime.fromisoformat(published or primary['captured_at']).date()).days)
-        interaction = max((r['metrics'].get('score', 0) + r['metrics'].get('descendants', 0) for r in discoveries), default=0)
+        engagement_keys = ('score', 'descendants', 'like_count', 'retweet_count', 'reply_count')
+        interaction = max((sum(r['metrics'].get(k, 0) for k in engagement_keys) for r in discoveries), default=0)
         quality = min(1., len(primary['body_text'] or primary['excerpt']) / 600)
         signals = dict(completeness=quality, freshness=1 / (1 + age / 3), hn=math.log1p(max(0, interaction)) / 10)
         base = BriefCard(event_id=event_id, slot=1, bucket='core', intended_bucket='core', title=primary['title'],
@@ -245,11 +246,12 @@ def run_daily_pipeline(settings: Settings, *, issue_date: str | None = None, rep
         data = tomllib.loads((settings.project_root / 'config/profile.toml').read_text(encoding='utf-8'))
         data.setdefault('muted_keywords', data.get('feedback', {}).get('muted_keywords', []))
         profile = ProfileConfig.model_validate(data)
+        pending_cursors: dict[str, str] = {}
         if replay_path is not None:
             snapshot = SnapshotFile.model_validate_json(Path(replay_path).read_bytes())
             status = 'replay'
         else:
-            items, results = collect_sources(sources)
+            items, results = collect_sources(sources, cursors=db.get_source_cursors(), on_cursor=pending_cursors.__setitem__)
             summary['source_results'] = [r.model_dump() for r in results]
             if not any(r.ok for r in results):
                 raise RuntimeError('全部数据源抓取失败')
@@ -276,6 +278,9 @@ def run_daily_pipeline(settings: Settings, *, issue_date: str | None = None, rep
                 role='supporting' if item.metrics.get('hn_url') else 'primary', seen_at=item.fetched_at)
             counts.update(new_versions=int(new_version), new_discoveries=int(new_discovery), new_events=int(new_event))
         trace['ingestion'] = dict(counts)
+        for result in snapshot.source_results:
+            if result.ok and result.source_id in pending_cursors:
+                db.set_source_cursor(result.source_id, pending_cursors[result.source_id])
         candidates, texts = _rank(db, profile, target, trace)
         cards, notes = _allocate(candidates, profile)
         llm_used = False
