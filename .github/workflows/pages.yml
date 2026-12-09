@@ -1,0 +1,93 @@
+name: Daily Public Sample (GitHub Pages)
+
+on:
+  schedule:
+    # 每天北京时间 08:00 (UTC 00:00)
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "强制重排当日刊期"
+        type: boolean
+        default: true
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build-and-deploy:
+    name: Build & Deploy Public Issue
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          enable-cache: true
+      - run: uv python install 3.12
+      - run: uv sync --frozen
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - working-directory: frontend
+        run: |
+          npm ci
+          npm run build
+
+      - name: Restore SQLite cache (for cross-day cooldown)
+        uses: actions/cache@v4
+        with:
+          path: data/su.db
+          key: su-pages-db-${{ github.run_id }}
+          restore-keys: |
+            su-pages-db-
+
+      - name: Generate daily issue and export public site
+        env:
+          SU_PUBLIC_BASE_URL: https://x1a0hu.github.io/su-brief
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+        run: |
+          FLAGS=""
+          if [ "${{ inputs.force }}" != "false" ]; then
+            FLAGS="--force"
+          fi
+          if [ -n "$OPENAI_API_KEY" ]; then
+            uv run su run $FLAGS
+          else
+            uv run su run --no-llm $FLAGS
+          fi
+          uv run su export --format spa --out-dir site
+          touch site/.nojekyll
+
+      - name: Verify no private label leaks in exported artifacts
+        run: |
+          uv run python - <<'PY'
+          from pathlib import Path
+          for p in sorted(Path("site").rglob("*")):
+              if p.is_file() and p.suffix in {".html", ".json", ".txt"}:
+                  text = p.read_text(encoding="utf-8")
+                  assert "AI 羊毛与降本情报" not in text, f"private label leaked in {p}"
+                  assert "ai_deals" not in text, f"private topic id leaked in {p}"
+          print("Public export privacy check passed.")
+          PY
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4

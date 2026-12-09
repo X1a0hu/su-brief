@@ -1,10 +1,15 @@
 # 溯（su-brief）· v0.1
 
+[![CI](https://github.com/X1a0hu/su-brief/actions/workflows/ci.yml/badge.svg)](https://github.com/X1a0hu/su-brief/actions/workflows/ci.yml)
+[![Daily Pages](https://github.com/X1a0hu/su-brief/actions/workflows/pages.yml/badge.svg)](https://github.com/X1a0hu/su-brief/actions/workflows/pages.yml)
+[![License: MIT](https://img.shields.io/badge/License-MIT-teal.svg)](LICENSE)
+
 > **定制热点 · 破茧视角 · 原文可溯**
 
 个人定制热点发现与破茧早报系统：每天自动抓取公开信源，结合个人兴趣与跨界问题筛出**最多 8 条**早报，通过**轻量 Web 站 + 飞书免梯推送**呈现。每条只回答三件事：**发生了什么、为什么值得看、点哪里核对**。
 
-- **公开静态样刊（执行 `su export` 后生成，离线可开）**：`site/index.html` 与 `site/feed.json`
+- **在线公开样刊（GitHub Pages 每日 08:00 自动更新）**：https://x1a0hu.github.io/su-brief/ （同时提供 `feed.json` 与 `llms.txt`）
+- **本地公开静态样刊（执行 `su export` 后生成，离线可开）**：`site/index.html` 与 `site/feed.json`
 - **飞书卡片预览（执行 `su push --dry-run` 后生成）**：`data/feishu_preview.json`
 - **完整设计方案**：[docs/design.md](docs/design.md)
 
