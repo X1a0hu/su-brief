@@ -134,19 +134,20 @@ def test_cooldown_and_versioned_reentry(settings, db):
 
 
 def test_quota_and_idempotent_replay(settings, db):
-    material = [article('claim', body, source=src, upstream='https://origin.example/claim')
-                for src, body in [('one', 'It is supported.'), ('two', 'It is not supported.')]]
-    material += [article(f'entry-{i}', body) for i, body in enumerate(
-        ['privacy', 'governance', 'agent', 'agent', 'sqlite', 'sqlite', 'credits'])]
+    material = [article(f'claim-{idx}', body, source=f'c{idx}-{tag}', upstream=f'https://origin.example/claim-{idx}')
+                for idx in range(2) for tag, body in [('a', 'It is supported.'), ('b', 'It is not supported.')]]
+    material += [article(f'entry-{i}', body, source=f's-{i}') for i, body in enumerate(
+        ['privacy', 'governance', 'postmortem', 'indie',
+         'agent', 'agent', 'agent', 'agent', 'sqlite', 'sqlite', 'sqlite', 'credits', 'credits', 'credits'])]
     issue = replay(settings, material)
     assert issue.status == 'replay' and not issue.is_short_issue
-    assert issue.bucket_counts == {'contrast': 1, 'explore': 2, 'core': 5}
-    assert len({c.event_id for c in issue.items}) == 8
+    assert issue.bucket_counts == {'contrast': 2, 'explore': 4, 'core': 10}
+    assert len({c.event_id for c in issue.items}) == 16
     assert all(c.intended_bucket == c.bucket and not c.backfill_reason for c in issue.items)
     counts = db.get_counts()
     assert replay(settings, [article('unexpected')]) == issue
     assert db.get_counts() == counts and db.list_issue_dates() == [DAY]
-    assert db.conn.execute('SELECT count(*) FROM brief_items').fetchone()[0] == 8
+    assert db.conn.execute('SELECT count(*) FROM brief_items').fetchone()[0] == 16
 
 
 def test_short_issue_and_backfill(settings):
@@ -194,7 +195,7 @@ def test_feedback_votes_and_bookmark_are_independent(settings, web):
 def test_feedback_reorders_next_issue_with_bounded_scores(settings, db):
     control = settings.model_copy(update={'db_path': settings.db_path.with_name('control.db')})
     for day in (DAY, '2026-04-02'):
-        material = [article(f'{day}-{i}', word) for i, word in enumerate(['agent', 'agent', 'credits', 'credits'])]
+        material = [article(f'{day}-{i}', word, source=f's-{i}') for i, word in enumerate(['agent', 'agent', 'credits', 'credits'])]
         replay(control, material, day)
         for card in replay(settings, material, day).items:
             vote = 'noise' if card.topic_id == 'agent_coding' else 'useful'

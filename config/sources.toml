@@ -187,7 +187,7 @@ name = "Google AI Blog"
 adapter = "rss"
 url = "https://blog.google/technology/ai/rss/"
 domain = "ai"
-enabled = false
+enabled = true
 max_items = 15
 timeout_seconds = 12
 
@@ -197,7 +197,7 @@ name = "Ahead of AI"
 adapter = "rss"
 url = "https://magazine.sebastianraschka.com/feed"
 domain = "ai"
-enabled = false
+enabled = true
 max_items = 10
 timeout_seconds = 12
 
@@ -207,7 +207,7 @@ name = "宝玉的分享"
 adapter = "rss"
 url = "https://baoyu.io/feed.xml"
 domain = "ai"
-enabled = false
+enabled = true
 max_items = 15
 timeout_seconds = 12
 
@@ -293,7 +293,7 @@ name = "Game Developer"
 adapter = "rss"
 url = "https://www.gamedeveloper.com/rss.xml"
 domain = "gaming"
-enabled = false
+enabled = true
 max_items = 15
 timeout_seconds = 12
 
@@ -303,7 +303,7 @@ name = "Ars Technica Science"
 adapter = "rss"
 url = "https://feeds.arstechnica.com/arstechnica/science"
 domain = "science"
-enabled = false
+enabled = true
 max_items = 15
 timeout_seconds = 12
 

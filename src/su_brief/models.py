@@ -58,6 +58,7 @@ class SaturationConfig(BaseModel):
     topic_window_issues: int = 3
     topic_decay_factor: float = 0.8
     max_per_topic_per_issue: int = 2
+    max_per_source_per_issue: int | None = None
 
 
 class FeedbackConfig(BaseModel):

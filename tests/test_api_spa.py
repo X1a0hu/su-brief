@@ -91,7 +91,7 @@ def test_private_api_and_public_text(settings, web, db, card):
     issue = db.get_issue(DAY)
     issue.items = [card.model_copy(update={'title': f'新闻{i}'}) for i in range(9)]
     summary = build_llms_txt(issue, profile)
-    assert '8. **新闻7**' in summary and '新闻8' not in summary
+    assert '8. **新闻7**' in summary and '9. **新闻8**' in summary
 
 
 def test_spa_deep_links_and_ssr(settings, dist, card):

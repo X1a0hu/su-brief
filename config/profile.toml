@@ -11,19 +11,23 @@ muted_keywords = [
   "外挂售卖",
   "代充",
   "开盒",
+  "会员抽奖",
+  "抽奖",
+  "[推广]",
 ]
 
 [quota]
-total = 8
-contrast = 1
-explore = 2
-core = 5
+total = 16
+contrast = 2
+explore = 4
+core = 10
 
 [saturation]
 event_cooldown_days = 7
 topic_window_issues = 3
 topic_decay_factor = 0.8
-max_per_topic_per_issue = 2
+max_per_topic_per_issue = 5
+max_per_source_per_issue = 2
 
 [feedback]
 useful_delta = 1.0

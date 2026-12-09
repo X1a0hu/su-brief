@@ -1,11 +1,13 @@
 import json
+from threading import Barrier
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 import pytest
 
-from su_brief.models import BriefCard, EvidenceRef, LLMCardSummary, Settings, load_settings
-from su_brief.pipeline import _polish
+from su_brief.export import build_llms_txt, public_issue
+from su_brief.models import BriefCard, BriefIssue, EvidenceRef, LLMCardSummary, ProfileConfig, Settings, SourceFetchResult, load_settings
+from su_brief.pipeline import _allocate, _polish
 
 
 SUMMARY = LLMCardSummary(title_zh='缓存可复用', what_happened='新版本复用缓存。', why_it_matters='可减少重复请求。',
@@ -127,9 +129,81 @@ def test_transport_error_continues_with_next_card(card, settings, client):
     before = card.model_copy(deep=True)
     following = card.model_copy(deep=True, update={'event_id': 'next'})
     parse = client.responses.parse
-    parse.side_effect = [RuntimeError('network offline'), responses_result()]
+    def respond(**request):
+        if json.loads(request['input'][1]['content'])['evidences']['a'] == 'offline':
+            raise RuntimeError('network offline')
+        return responses_result()
+
+    parse.side_effect = respond
     trace = {}
-    assert _polish([card, following], {'event': DOCS, 'next': DOCS}, settings, {}, trace)
+    assert _polish([card, following], {'event': {**DOCS, 'a': 'offline'}, 'next': DOCS}, settings, {}, trace)
     assert parse.call_count == 2 and card == before
     assert trace['llm_fallbacks'] == {'event': 'RuntimeError: network offline'}
     assert following.title == SUMMARY.title_zh
+
+
+@pytest.mark.parametrize('limit, last', [(2, 'other'), (None, 'third')])
+def test_allocate_source_limit_across_buckets(card, limit, last):
+    profile = ProfileConfig(quota={'total': 3, 'contrast': 1, 'explore': 1, 'core': 1})
+    if limit is not None:
+        profile.saturation.max_per_source_per_issue = limit
+    candidates = {'contrast': [], 'explore': [], 'core': []}
+    for score, (event, bucket) in enumerate([('first', 'contrast'), ('second', 'explore'),
+                                             ('third', 'core'), ('other', 'core')]):
+        candidate = card.model_copy(deep=True, update={'event_id': event, 'bucket': bucket, 'score': 10 - score})
+        if event == 'other':
+            candidate.evidence_refs[0].source_name = '其他来源'
+        candidates[bucket].append(candidate)
+    selected, _ = _allocate(candidates, profile)
+    assert [c.event_id for c in selected] == ['first', 'second', last]
+
+
+@pytest.mark.parametrize('quote', ['Comments', 'Cache'])
+def test_navigation_or_short_quote_retries(card, settings, client, quote):
+    docs = {**DOCS, 'a': 'Comments'}
+    evidence_id = 'a' if quote == 'Comments' else 'b'
+    invalid = SUMMARY.model_copy(update={'evidence_ids': [evidence_id], 'quote': quote})
+    parse = client.responses.parse
+    parse.side_effect = [responses_result(invalid), responses_result()]
+    assert _polish([card], {'event': docs}, settings, {}, {})
+    assert parse.call_count == 2
+    assert '摘录过短或为导航词' in parse.call_args.kwargs['input'][-1]['content']
+    assert card.evidence_refs[1].quote == SUMMARY.quote
+
+
+def test_parallel_polish_preserves_cards_and_usage(card, settings, client):
+    cards = [card.model_copy(deep=True, update={'event_id': str(i)}) for i in range(5)]
+    docs = {c.event_id: {'a': f'Update for event {c.event_id}.'} for c in cards}
+    first_four = Barrier(4, timeout=5)
+
+    def respond(**request):
+        quote = json.loads(request['input'][1]['content'])['evidences']['a']
+        if quote != docs['4']['a']:
+            first_four.wait()
+        return responses_result(LLMCardSummary(title_zh=quote, what_happened=quote, why_it_matters=quote,
+                                               unresolved=[quote], evidence_ids=['a'], quote=quote))
+
+    client.responses.parse.side_effect = respond
+    usage, trace = {}, {}
+    assert _polish(cards, docs, settings, usage, trace)
+    for c in cards:
+        quote = docs[c.event_id]['a']
+        assert (c.title, c.what_happened, c.why_it_matters, c.unresolved) == (quote, quote, quote, [quote])
+        assert [r.quote for r in c.evidence_refs] == [quote, '初稿摘录', '初稿摘录']
+    assert usage == dict(input_tokens=35, output_tokens=15, total_tokens=50)
+    assert trace == {}
+
+
+def test_llms_txt_includes_full_issue(card):
+    cards = [card.model_copy(update={'event_id': str(i), 'title': f'标题 {i}'}) for i in range(1, 11)]
+    issue = BriefIssue(issue_date='2026-12-01', generated_at='2026-12-01', items=cards)
+    text = build_llms_txt(issue, ProfileConfig())
+    assert all(f'{i}. **标题 {i}**' in text for i in range(1, 11))
+
+
+def test_public_issue_keeps_only_public_source_statistics():
+    public = SourceFetchResult(source_id='feed', source_name='公开源', ok=True, fetched_count=17, kept_count=10)
+    private = public.model_copy(update={'source_id': 'private', 'visibility': 'private'})
+    hidden = public.model_copy(update={'source_id': 'hidden'})
+    issue = BriefIssue(issue_date='2026-12-01', generated_at='2026-12-01', source_results=[private, hidden, public])
+    assert public_issue(issue, hidden_source_ids={'hidden'}).source_results == [public]

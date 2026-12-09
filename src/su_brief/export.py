@@ -94,7 +94,7 @@ def build_llms_txt(issue: BriefIssue | None, profile: ProfileConfig, *, base_url
              f"- [早报阅读索引]({base}/llms.txt)"]
     if issue:
         lines.extend(["", f"## {issue.issue_date} 早报", ""])
-        for n, card in enumerate(public_issue(issue).items[:8], 1):
+        for n, card in enumerate(public_issue(issue).items, 1):
             lines.extend([f"{n}. **{card.title}** · {BUCKET_LABELS[card.bucket]} · {card.topic_label}",
                           f"   - 发生了什么：{card.what_happened}", f"   - 为何重要：{card.why_it_matters}"])
             if card.primary_url:
