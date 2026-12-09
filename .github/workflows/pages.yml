@@ -67,6 +67,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           OPENAI_BASE_URL: ${{ vars.OPENAI_BASE_URL }}
           OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          OPENAI_API_MODE: ${{ vars.OPENAI_API_MODE }}
         run: |
           FLAGS=""
           if [ "${{ inputs.force }}" != "false" ]; then

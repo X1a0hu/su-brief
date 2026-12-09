@@ -123,6 +123,7 @@ class Settings(BaseModel):
     openai_api_key: str = ""
     openai_base_url: str = "https://api.openai.com/v1"
     openai_model: str = "gpt-4.1-mini"
+    openai_api_mode: Literal["responses", "chat"] = "responses"
     openai_timeout_seconds: float = 45.0
 
 
@@ -225,7 +226,7 @@ class BriefIssue(BaseModel):
 
 
 class LLMCardSummary(BaseModel):
-    """OpenAI Responses API Structured Outputs 第一层校验模型。"""
+    """卡片润色结果的结构校验模型。"""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -327,8 +328,9 @@ def load_settings(project_root: Path | None = None) -> Settings:
         feishu_webhook_secret=os.environ.get("FEISHU_WEBHOOK_SECRET", "").strip(),
         public_base_url=os.environ.get("SU_PUBLIC_BASE_URL", "http://127.0.0.1:8000").strip().rstrip("/"),
         openai_api_key=os.environ.get("OPENAI_API_KEY", "").strip(),
-        openai_base_url=os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/"),
+        openai_base_url=os.environ.get("OPENAI_BASE_URL", "").strip().rstrip("/") or "https://api.openai.com/v1",
         openai_model=os.environ.get("OPENAI_MODEL", "gpt-4.1-mini").strip() or "gpt-4.1-mini",
+        openai_api_mode=os.environ.get("OPENAI_API_MODE", "responses").strip().lower() or "responses",
         openai_timeout_seconds=float(os.environ.get("OPENAI_TIMEOUT_SECONDS", "45") or 45),
     )
 
