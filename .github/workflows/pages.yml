@@ -27,14 +27,13 @@ permissions:
   id-token: write
 
 jobs:
-  build-and-deploy:
-    name: Build & Deploy Public Issue
+  build:
+    name: Build Public Issue
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+
+      - uses: actions/configure-pages@v5
 
       - uses: astral-sh/setup-uv@v5
         with:
@@ -93,9 +92,20 @@ jobs:
           print("Public export privacy check passed.")
           PY
 
-      - uses: actions/upload-pages-artifact@v3
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages
           path: site
 
-      - id: deployment
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
         uses: actions/deploy-pages@v4
